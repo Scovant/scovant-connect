@@ -1,0 +1,25 @@
+{
+    "name": "scovant/scovant-connect",
+    "description": "Development tooling for the Scovant Connect WordPress plugin (the plugin itself has no runtime dependencies).",
+    "type": "project",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "Scovant\\Connect\\": "scovant-connect/includes/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Scovant\\Connect\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

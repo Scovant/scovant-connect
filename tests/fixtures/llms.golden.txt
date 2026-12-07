@@ -1,0 +1,16 @@
+# Example Shop
+
+> Hand-made things, shipped weekly.
+
+## Pages
+
+- [Home](https://shop.example/)
+- [About us](https://shop.example/about/)
+
+## Posts
+
+- [Spring collection](https://shop.example/spring-collection/)
+
+## Products
+
+- [Blue mug](https://shop.example/product/blue-mug/)

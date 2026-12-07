@@ -1,0 +1,40 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly: WordPress, WooCommerce and the MCP Adapter change without anyone touching this code.
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dev tooling
+        run: composer install --no-interaction --no-progress
+      - name: Unit tests (runner PHP)
+        run: |
+          php -v | head -1
+          vendor/bin/phpunit
+      - name: Lint and unit tests (minimum PHP)
+        run: |
+          docker run --rm -v "$PWD":/app -w /app php:7.4-cli sh -c '
+            php -v | head -1
+            for f in $(find scovant-connect tests -name "*.php"); do php -l "$f" >/dev/null || exit 1; done
+            vendor/bin/phpunit'
+      - name: Smoke test on a real WordPress (includes WordPress.org Plugin Check)
+        run: tests/smoke/run.sh
+      - name: Smoke test with WooCommerce and the MCP Adapter
+        run: tests/smoke/run.sh --with-store
+      - name: Build the zip
+        run: bin/build-zip.sh

@@ -1,0 +1,43 @@
+# A real WordPress for the plugin's smoke test. Throwaway: `run.sh` creates it
+# and removes it (volumes included). Nothing here ships in the plugin zip.
+name: scovant-connect-smoke
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: ${SMOKE_DB_PASSWORD:?set by run.sh}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 40
+  wp: &wp
+    image: ${SMOKE_WP_IMAGE:-wordpress:7.1-php8.3-apache}
+    depends_on: {db: {condition: service_healthy}}
+    ports: ["127.0.0.1:${SMOKE_PORT:-8089}:80"]
+    environment: &wpenv
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wp
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: ${SMOKE_DB_PASSWORD}
+      # WP_DEBUG on: warnings, notices and deprecations are printed into the page,
+      # so the smoke test can see one raised by the plugin.
+      WORDPRESS_DEBUG: "1"
+    volumes:
+      - wp:/var/www/html
+      - ../../scovant-connect:/var/www/html/wp-content/plugins/scovant-connect:ro
+  cli:
+    image: ${SMOKE_CLI_IMAGE:-wordpress:cli-php8.3}
+    profiles: [cli]
+    user: "33:33"
+    depends_on: {db: {condition: service_healthy}}
+    environment:
+      <<: *wpenv
+      WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
+    volumes:
+      - wp:/var/www/html
+      - ../../scovant-connect:/var/www/html/wp-content/plugins/scovant-connect:ro
+      - ./:/smoke:ro
+volumes: {wp: {}}
