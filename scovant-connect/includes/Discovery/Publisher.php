@@ -59,15 +59,25 @@ final class Publisher
     /** @param mixed $wp The request as WordPress parsed it. */
     public static function maybeServeDiscovery($wp): void
     {
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- the method is compared against two fixed values only.
-        self::send(self::answerFor(new WordPressHost(), $wp, $_SERVER, McpDiscovery::PATH));
+        self::send(self::answerFor(new WordPressHost(), $wp, self::server(), McpDiscovery::PATH));
     }
 
     public static function maybeServeLlms(): void
     {
         global $wp;
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- the method is compared against two fixed values only.
-        self::send(self::answerFor(new WordPressHost(), $wp, $_SERVER, LlmsTxt::PATH));
+        self::send(self::answerFor(new WordPressHost(), $wp, self::server(), LlmsTxt::PATH));
+    }
+
+    /**
+     * The one server value the responder needs: the request method, sanitized.
+     *
+     * @return array{REQUEST_METHOD: string}
+     */
+    private static function server(): array
+    {
+        return array(
+            'REQUEST_METHOD' => isset($_SERVER['REQUEST_METHOD']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : '',
+        );
     }
 
     /** @param array{status: int, headers: array<string,string>, body: string}|null $response */

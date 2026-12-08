@@ -83,7 +83,7 @@ final class AgentsGlueTest extends TestCase
             DiscoverySwitch::apply(AgentActionsTest::shop(), array('switch' => 'agents_read_only', 'publish' => '1'));
             $this->fail('the request was not refused');
         } catch (\RuntimeException $refused) {
-            $this->assertSame('bad nonce', $refused->getMessage());
+            $this->assertSame('wp_die 403', $refused->getMessage());
         }
         $this->assertSame(array(), WpStubs::$writes);
     }

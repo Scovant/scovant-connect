@@ -1,6 +1,6 @@
 # Scovant Connect for WordPress
 
-A free WordPress plugin with local checks of how ready a site is for AI agents, an optional MCP discovery file, an optional llms.txt and an optional read-only mode for agents.
+A free WordPress plugin that shows a site owner what AI agents can do on their site through the official MCP Adapter, and lets them keep agents to reading or keep orders and customer data away from agents. It also runs local agent-readiness checks and can serve an MCP discovery file, an llms.txt and a Scovant verification tag. Everything that changes the site is off until switched on.
 
 It adds one page, **Tools → Scovant Connect**, visible to administrators. The page reads the WordPress install and lists what it finds:
 

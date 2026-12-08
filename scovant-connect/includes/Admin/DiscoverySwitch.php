@@ -28,6 +28,16 @@ final class DiscoverySwitch
     public const RESULT_NOTHING  = 'nothing';
     public const RESULT_BAD_CODE = 'bad_code';
 
+    /**
+     * What the verification-code field may keep. Scovant's dashboard shows the
+     * code inside a <meta> tag, so wp_kses() keeps that one tag and strips
+     * everything else; sanitize_text_field() would strip the tag itself, and
+     * sanitize_key() would lower-case a code that is case-sensitive. What is
+     * finally stored is decided by SiteVerification::extract(): 16 to 64
+     * letters, digits, "-" or "_".
+     */
+    private const CODE_TAG = array('meta' => array('name' => true, 'content' => true));
+
     /** Added to the page address after a refused code, so the page can say so. */
     public const REFUSED_ARG = 'scovant_connect_code';
 
@@ -38,10 +48,19 @@ final class DiscoverySwitch
 
     public static function handle(): void
     {
-        // WordPress adds backslashes to every posted value; a pasted tag has quotes in it.
-        // The nonce is checked inside apply(), after the capability.
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing
-        $result = self::apply(new WordPressHost(), (array) wp_unslash($_POST));
+        // Each field is read on its own and sanitized here. apply() then checks the
+        // capability and the nonce before anything is stored, and validates each
+        // value against the few it may take.
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- the nonce is checked in apply(), after the capability.
+        $post = array(
+            '_wpnonce' => isset($_POST['_wpnonce']) ? sanitize_text_field(wp_unslash($_POST['_wpnonce'])) : '',
+            'switch'   => isset($_POST['switch']) ? sanitize_key(wp_unslash($_POST['switch'])) : '',
+            'publish'  => isset($_POST['publish']) ? sanitize_key(wp_unslash($_POST['publish'])) : '',
+            // The code field keeps only the <meta> tag Scovant's dashboard shows (see CODE_TAG); a value that is not text is null, which apply() refuses.
+            'code'     => !isset($_POST['code']) ? '' : (is_string($_POST['code']) ? trim(wp_kses(wp_unslash($_POST['code']), self::CODE_TAG)) : null),
+        );
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+        $result = self::apply(new WordPressHost(), $post);
 
         $page = 'tools.php?page=' . DiagnosticsPage::SLUG;
         if (self::RESULT_BAD_CODE === $result) {
@@ -63,7 +82,10 @@ final class DiscoverySwitch
             wp_die(esc_html(__('You do not have permission to change this setting.', 'scovant-connect')), '', array('response' => 403));
             return self::RESULT_NOTHING;
         }
-        if (true !== (bool) check_admin_referer(self::NONCE)) {
+        // The nonce the form sent, already sanitized by handle(); a missing or non-text one is checked as empty.
+        $nonce = isset($post['_wpnonce']) && is_string($post['_wpnonce']) ? $post['_wpnonce'] : '';
+        if (false === wp_verify_nonce($nonce, self::NONCE)) {
+            wp_die(esc_html(__('This form has expired. Reload the Scovant Connect page and try again.', 'scovant-connect')), '', array('response' => 403));
             return self::RESULT_NOTHING;
         }
 
@@ -71,7 +93,7 @@ final class DiscoverySwitch
         $which = isset($post['switch']) && is_string($post['switch']) ? $post['switch'] : '';
         if (ReportRenderer::SWITCH_LINK === $which) {
             // The one stored value that is not on/off. Only a well-formed code, or nothing, is ever stored.
-            $code = SiteVerification::extract($post['code'] ?? '');
+            $code = SiteVerification::extract(array_key_exists('code', $post) ? $post['code'] : '');
             if (null === $code) {
                 return self::RESULT_BAD_CODE;
             }

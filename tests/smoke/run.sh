@@ -233,6 +233,11 @@ grep -q 'scovant_connect_code=refused' <<<"$OUT" || fail "a malformed code was n
 BODY="$(curl -sS -b "$JAR/admin" "$PAGE&scovant_connect_code=refused")"; grep -q 'data-link-refused="1"' <<<"$BODY" || fail "the page does not say that a code was refused"
 [ "$(stored)" = "$BEFORE_LINK" ] || fail "a refused request stored something"
 BODY="$(page200 "$BASE/")"; grep -q 'scovant-site-verification' <<<"$BODY" && fail "a refused code reached the front page"
+# A field sent as a list instead of text is refused, and nothing is stored.
+OUT="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -b "$JAR/admin" --data-urlencode "action=scovant_connect_mcp_discovery" \
+  --data-urlencode "switch=site_verification" --data-urlencode "code[]=$VCODE" --data-urlencode "_wpnonce=$(nonce)" "$BASE/wp-admin/admin-post.php")"
+grep -q 'scovant_connect_code=refused' <<<"$OUT" || fail "a list-valued code was not refused ($OUT)"
+[ "$(stored)" = "$BEFORE_LINK" ] || fail "a list-valued code stored something"
 # Saving an empty field when nothing is stored stores nothing.
 OUT="$(savecode "$JAR/admin" "" "$(nonce)")"; [ "${OUT%% *}" = "302" ] || fail "an empty save was not answered ($OUT)"
 [ "$(stored)" = "$BEFORE_LINK" ] || fail "an empty save stored something"
@@ -241,6 +246,10 @@ OUT="$(savecode "$JAR/admin" "  <meta name=\"scovant-site-verification\" content
 grep -q 'scovant_connect_code' <<<"$OUT" && fail "a good code was reported as refused ($OUT)"
 [ "$(lkstate)" = "on" ] || fail "expected a stored code, got '$(lkstate)'"
 [ "$(wp option get scovant_connect_site_verification)" = "$VCODE" ] || fail "something other than the bare code was stored"
+# The self-closing form of the tag, with stray markup around it, also leaves only the code.
+OUT="$(savecode "$JAR/admin" "<p><meta name=\"scovant-site-verification\" content=\"$VCODE\" /></p>" "$(nonce)")"; [ "${OUT%% *}" = "302" ] || fail "could not save the self-closing tag ($OUT)"
+grep -q 'scovant_connect_code' <<<"$OUT" && fail "the self-closing tag was refused ($OUT)"
+[ "$(wp option get scovant_connect_site_verification)" = "$VCODE" ] || fail "the self-closing tag stored something other than the bare code"
 FRONT="$(page200 "$BASE/")"
 FRONT_NOISE="$(grep -E '(Fatal error|Warning|Notice|Deprecated)(</b>)?: .*plugins/scovant-connect/' <<<"$FRONT" || true)"
 [ -z "$FRONT_NOISE" ] || fail "the plugin raised a PHP message on the front page: $FRONT_NOISE"

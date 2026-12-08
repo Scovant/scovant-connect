@@ -63,9 +63,11 @@ final class DiagnosticsPage
             $discovery .= ReportRenderer::agentsFallback(admin_url('admin-post.php'), wp_nonce_field(DiscoverySwitch::NONCE, '_wpnonce', true, false));
         }
         try {
-            // Display only: whether to show the "not saved" line. Nothing is read from the request but this one fixed value.
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $refused    = isset($_GET[DiscoverySwitch::REFUSED_ARG]) && 'refused' === $_GET[DiscoverySwitch::REFUSED_ARG];
+            // Display only: whether to show the "not saved" line after a redirect from the form handler.
+            // phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only, compared with one fixed value.
+            $refused    = isset($_GET[DiscoverySwitch::REFUSED_ARG])
+                && 'refused' === sanitize_key(wp_unslash($_GET[DiscoverySwitch::REFUSED_ARG]));
+            // phpcs:enable WordPress.Security.NonceVerification.Recommended
             $discovery .= ReportRenderer::linkSection(
                 $host,
                 admin_url('admin-post.php'),

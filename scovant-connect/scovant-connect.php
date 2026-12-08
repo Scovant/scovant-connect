@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Scovant Connect
  * Plugin URI:        https://scovant.com/open-source
- * Description:       Local checks of how ready this WordPress site is for AI agents, with an optional MCP discovery file, an optional llms.txt, optional limits on what agents may do and an optional Scovant verification tag. Sends nothing anywhere; changes nothing unless you switch one of them on.
- * Version:           0.6.0
+ * Description:       See and limit what AI agents can do on this site through the MCP Adapter (read-only mode, orders kept from agents), with local agent-readiness checks, an optional MCP discovery file, llms.txt and Scovant verification tag. Sends nothing anywhere; changes nothing unless you switch it on.
+ * Version:           0.6.1
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Scovant
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SCOVANT_CONNECT_VERSION', '0.6.0');
+define('SCOVANT_CONNECT_VERSION', '0.6.1');
 
 spl_autoload_register(
     static function (string $class): void {

@@ -56,6 +56,19 @@ final class GlueTest extends TestCase
         $this->assertSame(array('manage_options'), WpStubs::$capabilityChecks);
     }
 
+    public function testTheNonceSentWithTheFormIsTheOneVerified(): void
+    {
+        DiscoverySwitch::apply($this->shop(), array('switch' => 'mcp_discovery', 'publish' => '1', '_wpnonce' => 'abc123'));
+        $this->assertSame(array('abc123'), WpStubs::$nonceValues);
+        $this->assertSame(array(DiscoverySwitch::NONCE), WpStubs::$nonceChecks);
+
+        WpStubs::reset();
+        foreach (array(array(), array('_wpnonce' => array('abc123')), array('_wpnonce' => 7)) as $missing) {
+            DiscoverySwitch::apply($this->shop(), $missing + array('switch' => 'mcp_discovery', 'publish' => '0'));
+        }
+        $this->assertSame(array('', '', ''), WpStubs::$nonceValues, 'a missing or non-text nonce is checked as empty, never skipped');
+    }
+
     public function testABadNonceChangesNothing(): void
     {
         WpStubs::$nonceOk = false;
@@ -63,7 +76,7 @@ final class GlueTest extends TestCase
             DiscoverySwitch::apply($this->shop(), array('switch' => 'mcp_discovery', 'publish' => '1'));
             $this->fail('the request was not refused');
         } catch (\RuntimeException $refused) {
-            $this->assertSame('bad nonce', $refused->getMessage());
+            $this->assertSame('wp_die 403', $refused->getMessage());
         }
         $this->assertSame(array(), WpStubs::$writes);
     }

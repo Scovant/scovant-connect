@@ -49,13 +49,12 @@ function wp_die($message = '', $title = '', $args = array()): void
     throw new \RuntimeException('wp_die ' . (is_array($args) && isset($args['response']) ? $args['response'] : ''));
 }
 
-function check_admin_referer(string $action): bool
+/** As WordPress's: 1 or 2 for a valid nonce, false otherwise. */
+function wp_verify_nonce($nonce, $action = -1)
 {
     \Scovant\Connect\Tests\WpStubs::$nonceChecks[] = $action;
-    if (!\Scovant\Connect\Tests\WpStubs::$nonceOk) {
-        throw new \RuntimeException('bad nonce');
-    }
-    return true;
+    \Scovant\Connect\Tests\WpStubs::$nonceValues[] = $nonce;
+    return \Scovant\Connect\Tests\WpStubs::$nonceOk ? 1 : false;
 }
 
 function update_option(string $name, $value, $autoload = null): bool

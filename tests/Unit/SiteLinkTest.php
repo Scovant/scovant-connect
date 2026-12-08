@@ -142,6 +142,13 @@ final class SiteLinkTest extends TestCase
         $this->assertSame(array(array(SiteVerification::OPTION, self::CODE, true)), WpStubs::$writes, 'the whole tag from the dashboard stores the code alone');
     }
 
+    public function testAFieldTheSanitizerCouldNotReadAsTextIsRefused(): void
+    {
+        // The form handler hands over null for a value that is not text (a list, for example).
+        $this->assertSame(DiscoverySwitch::RESULT_BAD_CODE, DiscoverySwitch::apply($this->site(self::CODE), array('switch' => 'site_verification', 'code' => null)));
+        $this->assertSame(array(), WpStubs::$writes);
+    }
+
     public function testSavingAnEmptyFieldWhenNothingIsStoredStoresNothing(): void
     {
         foreach (array($this->site(), $this->site('')) as $host) {
@@ -183,7 +190,7 @@ final class SiteLinkTest extends TestCase
             DiscoverySwitch::apply($this->site(), array('switch' => 'site_verification', 'code' => self::CODE));
             $this->fail('the request was not refused');
         } catch (\RuntimeException $refused) {
-            $this->assertSame('bad nonce', $refused->getMessage());
+            $this->assertSame('wp_die 403', $refused->getMessage());
         }
         $this->assertSame(array(), WpStubs::$writes);
     }
