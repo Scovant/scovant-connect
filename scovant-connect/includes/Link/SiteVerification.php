@@ -52,6 +52,9 @@ final class SiteVerification
         $shape = '([A-Za-z0-9_-]{16,64})';
         foreach (array(
             '/\A<meta\s+name="' . self::META_NAME . '"\s+content="' . $shape . '"\s*\/?>\z/',
+            // The same tag with the attributes the other way round: WordPress 7.2's
+            // wp_kses(), which the form handler runs first, writes them in that order.
+            '/\A<meta\s+content="' . $shape . '"\s+name="' . self::META_NAME . '"\s*\/?>\z/',
             '/\A' . self::META_NAME . '=' . $shape . '\z/',
         ) as $wrapper) {
             if (1 === preg_match($wrapper, $text, $found)) {

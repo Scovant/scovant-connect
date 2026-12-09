@@ -3,7 +3,7 @@
  * Plugin Name:       Scovant Connect
  * Plugin URI:        https://scovant.com/open-source
  * Description:       See and limit what AI agents can do on this site through the MCP Adapter (read-only mode, orders kept from agents), with local agent-readiness checks, an optional MCP discovery file, llms.txt and Scovant verification tag. Sends nothing anywhere; changes nothing unless you switch it on.
- * Version:           0.6.1
+ * Version:           0.6.2
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Scovant
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SCOVANT_CONNECT_VERSION', '0.6.1');
+define('SCOVANT_CONNECT_VERSION', '0.6.2');
 
 spl_autoload_register(
     static function (string $class): void {

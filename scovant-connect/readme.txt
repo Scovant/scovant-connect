@@ -2,9 +2,9 @@
 Contributors: scovant
 Tags: ai agents, mcp, abilities, woocommerce, permissions
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.6.1
+Stable tag: 0.6.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,10 @@ That the site declares an MCP server which requires sign-in. A scanner without c
 Some web servers answer `/.well-known/` addresses themselves and never pass them to WordPress. The plugin does not change server configuration; ask your host to pass that address to WordPress.
 
 == Changelog ==
+
+= 0.6.2 =
+* Tested with WordPress 7.2.
+* Fixed: on WordPress 7.2 a verification tag pasted as Scovant shows it was refused.
 
 = 0.6.1 =
 * Request data is read one field at a time and sanitized where it is read.

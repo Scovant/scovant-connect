@@ -81,6 +81,9 @@ final class SiteLinkTest extends TestCase
             '<meta name="scovant-site-verification" content="' . self::CODE . '" />',
             '<meta name="scovant-site-verification" content="' . self::CODE . '"/>',
             'scovant-site-verification=' . self::CODE,
+            // WordPress 7.2's wp_kses() writes the attributes back in alphabetical order.
+            '<meta content="' . self::CODE . '" name="scovant-site-verification">',
+            '<meta content="' . self::CODE . '" name="scovant-site-verification" />',
         ) as $pasted) {
             $this->assertSame(self::CODE, SiteVerification::extract($pasted), $pasted);
         }

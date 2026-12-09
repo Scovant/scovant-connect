@@ -14,7 +14,7 @@ services:
       interval: 3s
       retries: 40
   wp: &wp
-    image: ${SMOKE_WP_IMAGE:-wordpress:7.1-php8.3-apache}
+    image: ${SMOKE_WP_IMAGE:-wordpress:7.2-php8.3-apache}
     depends_on: {db: {condition: service_healthy}}
     ports: ["127.0.0.1:${SMOKE_PORT:-8089}:80"]
     environment: &wpenv
@@ -40,4 +40,5 @@ services:
       - wp:/var/www/html
       - ../../scovant-connect:/var/www/html/wp-content/plugins/scovant-connect:ro
       - ./:/smoke:ro
+      - ./php-cli.ini:/usr/local/etc/php/conf.d/zz-smoke-cli.ini:ro
 volumes: {wp: {}}

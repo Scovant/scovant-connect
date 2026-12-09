@@ -63,7 +63,7 @@ Scovant verifies that a workspace controls a site by issuing a code and looking 
 - WordPress 6.5 or later (the Abilities API check reports "not included" before the WordPress version that ships it)
 - PHP 7.4 or later
 
-Tested on real installs: WordPress 6.5.5 with PHP 8.1 (stock), and WordPress 7.1.5 with PHP 8.3 (stock, and with WooCommerce 11.3.1 and MCP Adapter 0.7.2). The store configuration was not run on WordPress 6.5. On PHP 7.4 only the unit tests and a syntax check were run, not a full WordPress. The discovery file (0.2.0), llms.txt (0.3.0) and read-only mode (0.4.0), the verification tag (0.5.0) and the agent switches' reach (0.6.0) were run only on WordPress 7.1.5 with PHP 8.3, and not on a multisite install.
+Tested on real installs: WordPress 6.5.5 with PHP 8.1 (stock), WordPress 7.1.5 and 7.2 with PHP 8.3 (stock, and with WooCommerce 11.3.1 and MCP Adapter 0.7.2). The smoke test runs on WordPress 7.2 by default; `SMOKE_WP_IMAGE` picks another image. The store configuration was not run on WordPress 6.5. On PHP 7.4 only the unit tests and a syntax check were run, not a full WordPress. The discovery file (0.2.0), llms.txt (0.3.0) and read-only mode (0.4.0), the verification tag (0.5.0) and the agent switches' reach (0.6.0) were run only on WordPress 7.1.5 with PHP 8.3, and not on a multisite install.
 
 ## Layout
 
