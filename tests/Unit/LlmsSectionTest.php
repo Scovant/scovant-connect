@@ -90,4 +90,36 @@ final class LlmsSectionTest extends TestCase
         $this->assertStringContainsString('data-llms-state="off"', $page);
         $this->assertStringContainsString('each switch stores one setting', $page);
     }
+
+    public function testOnAStoreWhereWooCommerceServesItsOwnTheOwnerIsWarnedThatThisOneReplacesIt(): void
+    {
+        $off                                         = $this->site();
+        $off->plugins['woocommerce/woocommerce.php'] = '11.4.1';
+        $html                                        = $this->section($off);
+        $this->assertStringContainsString('WooCommerce (11.4 and later) serves an llms.txt of its own', $html);
+        $this->assertStringContainsString('is no longer served', $html);
+        $this->assertStringNotContainsString('WooCommerce can also produce', $html, 'one message about WooCommerce, not two');
+        $this->assertStringContainsString('name="publish" value="1"', $html, 'the switch is still offered');
+
+        $on                                         = $this->site(true);
+        $on->plugins['woocommerce/woocommerce.php'] = '11.4.1';
+        $html                                       = $this->section($on);
+        $this->assertStringContainsString('own llms.txt is not served. Switch this off to return to it.', $html);
+        $this->assertStringContainsString('name="publish" value="0"', $html);
+
+        foreach (array(false, true) as $state) {
+            $older                                         = $this->site($state);
+            $older->plugins['woocommerce/woocommerce.php'] = '11.3.2';
+            $this->assertStringNotContainsString('WooCommerce (11.4', $this->section($older));
+            $this->assertStringNotContainsString('own llms.txt is not served', $this->section($older));
+        }
+
+        // With an SEO plugin as well, each gets its own sentence.
+        $both                                            = $this->site();
+        $both->plugins['woocommerce/woocommerce.php']    = '11.4.1';
+        $both->plugins['seo-by-rank-math/rank-math.php'] = '1.0.283';
+        $html                                            = $this->section($both);
+        $this->assertStringContainsString('Rank Math can also produce an llms.txt', $html);
+        $this->assertStringContainsString('WooCommerce (11.4 and later) serves', $html);
+    }
 }

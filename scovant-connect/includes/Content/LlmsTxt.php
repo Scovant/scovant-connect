@@ -35,6 +35,13 @@ final class LlmsTxt
     private const WOOCOMMERCE = 'woocommerce/woocommerce.php';
     private const TEXT_LIMIT  = 200;
 
+    /**
+     * The first WooCommerce release that answers /llms.txt itself (checked 2026-12-22: absent
+     * in 11.3.2, present in 11.4.0). It does so by default while the store is open and nothing
+     * else answers; this plugin answers first when its own switch is on.
+     */
+    private const WOOCOMMERCE_SERVES_FROM = '11.4.0';
+
     /** Plugins found (2026-12-03, real installs) to ship an llms.txt feature of their own. */
     private const OTHER_GENERATORS = array(
         'wordpress-seo/wp-seo.php'                    => 'Yoast SEO',
@@ -52,7 +59,17 @@ final class LlmsTxt
                 $names[] = self::OTHER_GENERATORS[$basename];
             }
         }
+        if (self::wooCommerceServesItsOwn($host)) {
+            $names[] = 'WooCommerce';
+        }
         return $names;
+    }
+
+    /** Whether the active WooCommerce is a release that answers /llms.txt itself. */
+    public static function wooCommerceServesItsOwn(Host $host): bool
+    {
+        $version = $host->pluginVersion(self::WOOCOMMERCE);
+        return null !== $version && version_compare($version, self::WOOCOMMERCE_SERVES_FROM, '>=');
     }
 
     /**

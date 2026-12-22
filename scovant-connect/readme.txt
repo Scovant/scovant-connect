@@ -4,7 +4,7 @@ Tags: ai agents, mcp, abilities, woocommerce, permissions
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.6.2
+Stable tag: 0.6.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,7 @@ An llms.txt is a short index of a site for AI models and agents. When you switch
 * Only what a visitor can already open is listed. Drafts, private, scheduled and password-protected items and products hidden from the catalog are left out. Titles and links only, no excerpts.
 * The document is built from your current content each time it is requested: what you publish later appears, what you unpublish disappears.
 * It is not offered on a site that asks search engines not to index it, on a store in "Coming soon" mode, or when an llms.txt file already exists in the site root.
+* WooCommerce 11.4 and later serves an llms.txt of its own by default while the store is open. The page says so before you switch this one on: if you do, this one answers and WooCommerce's is no longer served; switching it off returns to WooCommerce's.
 * Yoast SEO, Rank Math and All in One SEO can produce an llms.txt of their own. If one of them is active, the page names it and asks you to check `/llms.txt` first. If you switch this one on, this one answers.
 * If a members-only, maintenance or "coming soon" plugin keeps visitors out of your site, do not switch this on. The plugin lets such plugins act first and reads your content as a signed-out visitor would, but it cannot recognise every way a site is closed.
 * Products that your shop hides when they are out of stock are left out.
@@ -115,7 +116,17 @@ That the site declares an MCP server which requires sign-in. A scanner without c
 
 Some web servers answer `/.well-known/` addresses themselves and never pass them to WordPress. The plugin does not change server configuration; ask your host to pass that address to WordPress.
 
+== Screenshots ==
+
+1. What agents can do: every ability the MCP Adapter lets an agent ask for, what its author declares about it, and whether an agent's call runs with the switches as they are now. Here both agent switches are on.
+2. The two agent switches, read-only mode and keeping orders and customer data from agents. Both are off until you switch them on.
+3. Local checks of how ready the site is for AI agents, read from the WordPress install.
+
 == Changelog ==
+
+= 0.6.3 =
+* WooCommerce 11.4 and later serves its own llms.txt. The page now says so, and warns that switching this plugin's llms.txt on replaces WooCommerce's.
+* The llms.txt check no longer says "There is no llms.txt" when another plugin may already serve one.
 
 = 0.6.2 =
 * Tested with WordPress 7.2.

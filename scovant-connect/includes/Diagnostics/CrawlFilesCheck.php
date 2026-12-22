@@ -48,12 +48,26 @@ final class CrawlFilesCheck implements Check
     /** Said when another active plugin can produce an llms.txt of its own. */
     public static function llmsOtherGeneratorText(Host $host): string
     {
-        $names = LlmsTxt::otherGenerators($host);
-        if (array() === $names) {
+        // WooCommerce gets a sentence of its own: it serves one by default, so switching ours on replaces it.
+        $names = array_values(array_diff(LlmsTxt::otherGenerators($host), array('WooCommerce')));
+        $parts = array();
+        if (array() !== $names) {
+            /* translators: %s: comma-separated plugin names. */
+            $parts[] = sprintf(__('%s can also produce an llms.txt. Open /llms.txt first to see whether it already does; if you switch this one on, this one answers.', 'scovant-connect'), implode(', ', $names));
+        }
+        if (LlmsTxt::wooCommerceServesItsOwn($host)) {
+            $parts[] = __('WooCommerce (11.4 and later) serves an llms.txt of its own by default while the store is open, with a section on what agents can do in the store. Open /llms.txt to see it. If you switch this one on, this one answers instead and WooCommerce\'s is no longer served.', 'scovant-connect');
+        }
+        return implode(' ', $parts);
+    }
+
+    /** Said while ours is on and the active WooCommerce would otherwise answer; empty otherwise. */
+    public static function llmsReplacesWooCommerceText(Host $host): string
+    {
+        if (! LlmsTxt::wooCommerceServesItsOwn($host)) {
             return '';
         }
-        /* translators: %s: comma-separated plugin names. */
-        return sprintf(__('%s can also produce an llms.txt. Open /llms.txt first to see whether it already does; if you switch this one on, this one answers.', 'scovant-connect'), implode(', ', $names));
+        return __('While this is switched on, WooCommerce\'s own llms.txt is not served. Switch this off to return to it.', 'scovant-connect');
     }
 
     private static function llmsFinding(Host $host, bool $fileExists): Finding
@@ -69,14 +83,19 @@ final class CrawlFilesCheck implements Check
             return new Finding('llms_txt', Finding::INFO, $title, self::llmsBlockerText($blockers[0]) . $stillOn);
         }
         if ($view['on']) {
-            return new Finding('llms_txt', Finding::OK, $title, __('The llms.txt is switched on at /llms.txt. Open the link below to confirm that your web server delivers it.', 'scovant-connect'));
+            $replaces = self::llmsReplacesWooCommerceText($host);
+            return new Finding('llms_txt', Finding::OK, $title, __('The llms.txt is switched on at /llms.txt. Open the link below to confirm that your web server delivers it.', 'scovant-connect') . ('' === $replaces ? '' : ' ' . $replaces));
         }
         $other = self::llmsOtherGeneratorText($host);
+        if ('' !== $other) {
+            // Another plugin may already answer at /llms.txt, so "there is none" would be a guess.
+            return new Finding('llms_txt', Finding::INFO, $title, __('This plugin\'s llms.txt is switched off. The file is optional; you can switch it on below.', 'scovant-connect') . ' ' . $other);
+        }
         return new Finding(
             'llms_txt',
             Finding::INFO,
             $title,
-            __('There is no llms.txt. The file is optional; you can switch one on below.', 'scovant-connect') . ('' === $other ? '' : ' ' . $other)
+            __('There is no llms.txt. The file is optional; you can switch one on below.', 'scovant-connect')
         );
     }
 

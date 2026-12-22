@@ -82,7 +82,7 @@ tests/smoke/run.sh                # stock WordPress
 tests/smoke/run.sh --with-store   # plus WooCommerce and the MCP Adapter
 ```
 
-`.github/workflows/tests.yml` runs all of this on every pull request and once a week: the unit tests on the runner's PHP and on PHP 7.4, both smoke tests, and the zip build. The stock smoke test also runs WordPress.org's Plugin Check and fails on any error it reports.
+`.github/workflows/tests.yml` runs all of this on every pull request and once a week. The weekly run uses the newest WordPress image and then fails if WordPress has a release newer than the readme's "Tested up to" (`tests/smoke/wp-version-check.sh`), because the directory leaves such a plugin out of search: the unit tests on the runner's PHP and on PHP 7.4, both smoke tests, and the zip build. The stock smoke test also runs WordPress.org's Plugin Check and fails on any error it reports.
 
 ```bash
 bin/build-zip.sh                  # build/scovant-connect-<version>.zip, the installable plugin

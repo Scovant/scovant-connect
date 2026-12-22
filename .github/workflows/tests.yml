@@ -32,9 +32,18 @@ jobs:
             php -v | head -1
             for f in $(find scovant-connect tests -name "*.php"); do php -l "$f" >/dev/null || exit 1; done
             vendor/bin/phpunit'
+      # The weekly run tests the newest WordPress (the tag follows each release).
       - name: Smoke test on a real WordPress (includes WordPress.org Plugin Check)
+        env:
+          SMOKE_WP_IMAGE: ${{ github.event_name == 'schedule' && 'wordpress:php8.3-apache' || '' }}
         run: tests/smoke/run.sh
       - name: Smoke test with WooCommerce and the MCP Adapter
+        env:
+          SMOKE_WP_IMAGE: ${{ github.event_name == 'schedule' && 'wordpress:php8.3-apache' || '' }}
         run: tests/smoke/run.sh --with-store
       - name: Build the zip
         run: bin/build-zip.sh
+      # Runs even when the smoke tests failed, so a new WordPress release is named either way.
+      - name: Is the plugin tested with the current WordPress?
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        run: tests/smoke/wp-version-check.sh

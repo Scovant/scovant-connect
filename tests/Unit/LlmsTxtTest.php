@@ -297,4 +297,50 @@ final class LlmsTxtTest extends TestCase
         $withSeoPress->plugins['wp-seopress/seopress.php'] = '10.4';
         $this->assertSame(array(), LlmsTxt::otherGenerators($withSeoPress));
     }
+
+    public function testWooCommerceThatServesItsOwnLlmsTxtIsNamedAndTheFindingDoesNotSayThereIsNone(): void
+    {
+        $find = static function (FakeHost $host): Finding {
+            foreach (Runner::standard()->run($host) as $finding) {
+                if ('llms_txt' === $finding->id) {
+                    return $finding;
+                }
+            }
+            throw new \RuntimeException('no llms_txt finding');
+        };
+        // WooCommerce 11.4.0 is the first release that answers /llms.txt itself.
+        foreach (array('11.4.0', '11.4.1', '12.0.0') as $version) {
+            $host                                         = $this->shop();
+            $host->plugins['woocommerce/woocommerce.php'] = $version;
+            $this->assertSame(array('WooCommerce'), LlmsTxt::otherGenerators($host), $version);
+            $detail = $find($host)->detail;
+            $this->assertStringContainsString('WooCommerce', $detail, $version);
+            $this->assertStringNotContainsString('There is no llms.txt', $detail, $version);
+            $this->assertStringContainsString('switch', $detail, $version);
+            $this->assertStringContainsString('is no longer served', $detail, $version);
+
+            $on                                         = $this->shop(true);
+            $on->plugins['woocommerce/woocommerce.php'] = $version;
+            $this->assertSame(Finding::OK, $find($on)->status);
+            $this->assertStringContainsString('WooCommerce\'s own llms.txt is not served', $find($on)->detail, $version);
+        }
+        $this->assertStringNotContainsString('WooCommerce', $find($this->shop(true))->detail, '11.3.1 serves none');
+
+        $older                                         = $this->shop();
+        $older->plugins['woocommerce/woocommerce.php'] = '11.3.2';
+        $this->assertSame(array(), LlmsTxt::otherGenerators($older));
+        $this->assertStringContainsString('There is no llms.txt', $find($older)->detail);
+
+        // In "Coming soon" mode neither plugin serves the file; the blocker is the whole message.
+        $soon                                         = $this->shop();
+        $soon->plugins['woocommerce/woocommerce.php'] = '11.4.1';
+        $soon->options['woocommerce_coming_soon']     = 'yes';
+        $this->assertStringContainsString('Coming soon', $find($soon)->detail);
+        $this->assertStringNotContainsString('can also produce', $find($soon)->detail);
+
+        // Another generator of any kind: the plugin cannot know that there is no file.
+        $yoast                                      = $this->shop();
+        $yoast->plugins['wordpress-seo/wp-seo.php'] = '29.0';
+        $this->assertStringNotContainsString('There is no llms.txt', $find($yoast)->detail);
+    }
 }

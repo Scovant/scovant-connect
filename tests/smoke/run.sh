@@ -11,6 +11,7 @@ cd "$(dirname "$0")"
 export SMOKE_DB_PASSWORD="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 export SMOKE_PORT="${SMOKE_PORT:-8089}"
 BASE="http://127.0.0.1:${SMOKE_PORT}"
+STORE="${1:-}"
 ADMIN_PASS="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 SUB_PASS="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 JAR="$(mktemp -d)"
@@ -94,8 +95,18 @@ flip() { # jar publish nonce [switch] -> http status
 }
 stored() { wp db query "SELECT COUNT(*) FROM wp_options WHERE option_name LIKE '%scovant%'" --skip-column-names | tr -d '[:space:]'; }
 LLMS="$BASE/llms.txt"
+# WooCommerce 11.4 and later answers /llms.txt itself while the store is open (it marks the
+# answer with X-WooCommerce-LLMs-Txt), so on a store "ours is off" no longer looks like 404.
+# llms_off: nothing of ours is served. llms_ours: the answer is this plugin's.
+llms_headers() { curl -sS -D - -o /dev/null "$LLMS"; }
+llms_ours() { local h; h="$(llms_headers)"; grep -q '^HTTP/[0-9.]* 200' <<<"$h" && ! grep -qi '^x-woocommerce-llms-txt:' <<<"$h"; }
+llms_off() {
+  local h; h="$(llms_headers)"
+  if grep -q '^HTTP/[0-9.]* 404' <<<"$h"; then return 0; fi
+  [ "${STORE:-}" = "--with-store" ] && grep -q '^HTTP/[0-9.]* 200' <<<"$h" && grep -qi '^x-woocommerce-llms-txt: *1' <<<"$h"
+}
 [ "$(code "$WELL_KNOWN")" = "404" ] || fail "the discovery path answered before anything was switched on"
-[ "$(code "$LLMS")" = "404" ] || fail "/llms.txt answered before anything was switched on"
+llms_off || fail "/llms.txt answered before anything was switched on"
 
 # Content of every kind a site has. Only "About us" and "Public news" (and the
 # two items WordPress installs) are public.
@@ -128,12 +139,22 @@ for _ in $(seq 1 30); do [ "$(lstate)" = "off" ] && break; timeout 1 tail -f /de
 [ "$(flip "$JAR/admin" 1 "not-a-nonce" llms_txt)" = "403" ] || fail "llms.txt: a bad nonce was not refused"
 [ "$(flip "$JAR/admin" 1 "$(nonce)" something_else)" = "302" ] || fail "an unknown switch name was not ignored quietly"
 [ "$(stored)" = "0" ] || fail "an unknown switch name stored something"
-[ "$(code "$LLMS")" = "404" ] || fail "a refused request switched llms.txt on"
+llms_off || fail "a refused request switched llms.txt on"
+if [ "$STORE" = "--with-store" ]; then
+  # The store's WooCommerce serves an llms.txt of its own: the owner is told before switching ours on.
+  WARNED="$(curl -sS -b "$JAR/admin" "$PAGE")"
+  grep -q 'WooCommerce (11.4 and later) serves an llms.txt of its own' <<<"$WARNED" || fail "no warning that switching llms.txt on replaces WooCommerce's"
+fi
 [ "$(flip "$JAR/admin" 1 "$(nonce)" llms_txt)" = "302" ] || fail "the administrator could not switch llms.txt on"
 [ "$(lstate)" = "on" ] || fail "expected llms.txt on, got '$(lstate)'"
 [ "$(code "$WELL_KNOWN")" = "404" ] || fail "switching llms.txt on opened the discovery file"
 HEADERS="$(curl -sS -D - -o "$JAR/llms.txt" "$LLMS")"
 grep -q '^HTTP/[0-9.]* 200' <<<"$HEADERS" || fail "llms.txt not served: $HEADERS"
+grep -qi '^x-woocommerce-llms-txt:' <<<"$HEADERS" && fail "WooCommerce answered /llms.txt although this plugin's is switched on: $HEADERS"
+if [ "$STORE" = "--with-store" ]; then
+  WARNED="$(curl -sS -b "$JAR/admin" "$PAGE")"
+  grep -q 'own llms.txt is not served. Switch this off to return to it.' <<<"$WARNED" || fail "the page does not say that WooCommerce's llms.txt is replaced while ours is on"
+fi
 grep -qi '^content-type: text/markdown' <<<"$HEADERS" || fail "llms.txt content type: $HEADERS"
 grep -qi '^set-cookie' <<<"$HEADERS" && fail "the llms.txt answer sets a cookie"
 echo "llms=$(tr '\n' '|' < "$JAR/llms.txt")"
@@ -162,7 +183,7 @@ if [ "${1:-}" = "--with-store" ]; then
   wp option update woocommerce_coming_soon yes >/dev/null
   [ "$(code "$LLMS")" = "404" ] || fail "llms.txt is served while the whole site is in Coming soon mode"
   wp option update woocommerce_store_pages_only yes >/dev/null
-  [ "$(code "$LLMS")" = "200" ] || fail "llms.txt should be served when only the store pages are Coming soon"
+  llms_ours || fail "llms.txt should be served when only the store pages are Coming soon"
   SOON="$(curl -sS "$LLMS")"
   grep -q 'mug' <<<"$SOON" && fail "products are listed while the store pages are Coming soon"
   grep -q '\[Shop\]' <<<"$SOON" && fail "the Shop page is listed while the store pages are Coming soon"
@@ -190,24 +211,24 @@ for _ in $(seq 1 10); do [ "$(code "$BASE/")" = "503" ] && break; timeout 1 tail
 [ "$(code "$LLMS")" = "503" ] || fail "llms.txt was served on a site closed to visitors (status $(code "$LLMS"))"
 CLOSED_BODY="$(curl -sS "$LLMS")"; grep -q 'About us' <<<"$CLOSED_BODY" && fail "llms.txt content leaked from a closed site"
 docker compose exec -T wp rm /var/www/html/wp-content/mu-plugins/closed.php
-for _ in $(seq 1 10); do [ "$(code "$LLMS")" = "200" ] && break; timeout 1 tail -f /dev/null || true; docker compose exec -T wp true; done
-[ "$(code "$LLMS")" = "200" ] || fail "llms.txt did not come back after the site reopened"
+for _ in $(seq 1 10); do llms_ours && break; timeout 1 tail -f /dev/null || true; docker compose exec -T wp true; done
+llms_ours || fail "llms.txt did not come back after the site reopened"
 [ "$(code -X POST "$LLMS")" != "200" ] || fail "POST to /llms.txt was answered"
 [ "$(code "$BASE/llms-full.txt")" = "404" ] || fail "/llms-full.txt was answered"
 # A site that asks not to be indexed gets no llms.txt, and the owner can still switch off.
 wp option update blog_public 0 >/dev/null
-[ "$(code "$LLMS")" = "404" ] || fail "llms.txt is served while search engines are discouraged"
+llms_off || fail "llms.txt is served while search engines are discouraged"
 [ "$(lstate)" = "cannot" ] || fail "expected 'cannot' while discouraged, got '$(lstate)'"
 HIDDEN_PAGE="$(curl -sS -b "$JAR/admin" "$PAGE")"
 grep -q 'name="switch" value="llms_txt"' <<<"$HIDDEN_PAGE" || fail "no way to switch llms.txt off while it cannot be served"
 wp option update blog_public 1 >/dev/null
-[ "$(code "$LLMS")" = "200" ] || fail "llms.txt did not come back"
+llms_ours || fail "llms.txt did not come back"
 # A post unpublished later disappears by itself.
 NEWS_ID="$(wp post list --title='Public news' --field=ID)"
 wp post update "$NEWS_ID" --post_status=draft >/dev/null
 AFTER="$(curl -sS "$LLMS")"; grep -q 'Public news' <<<"$AFTER" && fail "an unpublished post is still listed"
 [ "$(flip "$JAR/admin" 0 "$(nonce)" llms_txt)" = "302" ] || fail "the administrator could not switch llms.txt off"
-[ "$(code "$LLMS")" = "404" ] || fail "llms.txt is still served after switching off"
+llms_off || fail "llms.txt is still served after switching off"
 [ "$(stored)" = "1" ] || fail "expected exactly one stored setting after using one switch, found $(stored)"
 
 # ---- Link to Scovant: the verification tag -----------------------------
@@ -304,7 +325,7 @@ else
   OUT="$(savecode "$JAR/reader" "$VCODE" "$READER_NONCE")"; [ "${OUT%% *}" = "403" ] || fail "verification code: a subscriber with a valid nonce of their own was not refused ($OUT)"
   [ "$(lkstate)" = "off" ] || fail "a subscriber stored a verification code"
   [ "$(flip "$JAR/reader" 1 "$READER_NONCE" llms_txt)" = "403" ] || fail "llms.txt: a subscriber with a valid nonce of their own was not refused"
-  [ "$(code "$LLMS")" = "404" ] || fail "a subscriber switched llms.txt on"
+  llms_off || fail "a subscriber switched llms.txt on"
   [ "$(code --data "action=scovant_connect_mcp_discovery&publish=1" "$BASE/wp-admin/admin-post.php")" != "200" ] || fail "an anonymous post was accepted"
   [ "$(code "$WELL_KNOWN")" = "404" ] || fail "a refused request switched the file on"
   [ "$(state)" = "off" ] || fail "a refused request changed the state"

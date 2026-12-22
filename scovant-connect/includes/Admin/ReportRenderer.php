@@ -131,6 +131,10 @@ final class ReportRenderer
         if ($on) {
             $html .= '<p>' . esc_html(__('Switched on. Open the link to confirm that your web server delivers the file.', 'scovant-connect'));
             $html .= ' <a href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html($url) . '</a></p>';
+            $replaces = CrawlFilesCheck::llmsReplacesWooCommerceText($host);
+            if ('' !== $replaces) {
+                $html .= '<p><strong>' . esc_html($replaces) . '</strong></p>';
+            }
         } else {
             $html .= '<p>' . esc_html(__('Switched off. An llms.txt is a short index of a site for AI models and agents. If you switch this on, the site answers at the address below with the document shown here.', 'scovant-connect')) . '</p>';
             $html .= '<p><code>' . esc_html($url) . '</code></p>';
